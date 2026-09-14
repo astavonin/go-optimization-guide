@@ -8,10 +8,10 @@ import (
 
 // bench-start
 func BenchmarkAtomicIncrement(b *testing.B) {
-	var counter int64
+	var counter atomic.Int64
 	b.RunParallel(func(pb *testing.PB) {
 		for pb.Next() {
-			atomic.AddInt64(&counter, 1)
+			counter.Add(1)
 		}
 	})
 }

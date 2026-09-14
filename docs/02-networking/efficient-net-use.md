@@ -149,7 +149,7 @@ Most people use `sync.Pool` to reuse `[]byte` buffers, but for services that pro
 
 ```go
 var readerPool = sync.Pool{
-    New: func() interface{} {
+    New: func() any {
         return bufio.NewReaderSize(nil, 4096)
     },
 }
@@ -205,7 +205,7 @@ This lets us take over the connection lifecycle, buffering, and concurrency full
 
 ```go
 var bufPool = sync.Pool{
-    New: func() interface{} {
+    New: func() any {
         return make([]byte, 4096)
     },
 }

@@ -54,7 +54,7 @@ func BenchmarkConnectionPool(b *testing.B) {
 		defer transport.CloseIdleConnections()
 
 		// Warm up the pool
-		for i := 0; i < 10; i++ {
+		for range 10 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)
@@ -90,7 +90,7 @@ func BenchmarkConnectionPool(b *testing.B) {
 		defer transport.CloseIdleConnections()
 
 		// Warm up the pool
-		for i := 0; i < 10; i++ {
+		for range 10 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)

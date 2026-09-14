@@ -60,19 +60,16 @@ func BenchmarkFalseSharing(b *testing.B) {
     var wg sync.WaitGroup
 
     for b.Loop() {
-        wg.Add(2)
-        go func() {
-            for i := 0; i < 1_000_000; i++ {
+        wg.Go(func() {
+            for range 1_000_000 {
                 c.a++
             }
-            wg.Done()
-        }()
-        go func() {
-            for i := 0; i < 1_000_000; i++ {
+        })
+        wg.Go(func() {
+            for range 1_000_000 {
                 c.b++
             }
-            wg.Done()
-        }()
+        })
         wg.Wait()
     }
 }
@@ -83,19 +80,16 @@ func BenchmarkNoFalseSharing(b *testing.B) {
     var wg sync.WaitGroup
 
     for b.Loop() {
-        wg.Add(2)
-        go func() {
-            for i := 0; i < 1_000_000; i++ {
+        wg.Go(func() {
+            for range 1_000_000 {
                 c.a++
             }
-            wg.Done()
-        }()
-        go func() {
-            for i := 0; i < 1_000_000; i++ {
+        })
+        wg.Go(func() {
+            for range 1_000_000 {
                 c.b++
             }
-            wg.Done()
-        }()
+        })
         wg.Wait()
     }
 }

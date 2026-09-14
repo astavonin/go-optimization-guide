@@ -40,7 +40,7 @@ Buffered channels and pooled buffers offer performance advantages, but misuse ca
 
 ```go
 var bufferPool = sync.Pool{
-    New: func() interface{} { return make([]byte, 4096) },
+    New: func() any { return make([]byte, 4096) },
 }
 
 func handle(conn net.Conn) {

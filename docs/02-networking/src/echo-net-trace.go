@@ -18,12 +18,12 @@ func hash(s string) string {
     return hex.EncodeToString(h[:])
 }
 
-var activeConns int32
+var activeConns atomic.Int32
 
 func handle(conn net.Conn) {
 	defer conn.Close()
-	atomic.AddInt32(&activeConns, 1)
-	defer atomic.AddInt32(&activeConns, -1)
+	activeConns.Add(1)
+	defer activeConns.Add(-1)
 
 	reader := bufio.NewReader(conn)
 	writer := bufio.NewWriter(conn)
@@ -78,7 +78,7 @@ func main() {
 		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
-			log.Printf("Active connections: %d\n", atomic.LoadInt32(&activeConns))
+			log.Printf("Active connections: %d\n", activeConns.Load())
 		}
 	}()
 

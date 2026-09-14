@@ -77,7 +77,7 @@ There are many ways to implement a Circuit Breaker, each varying in complexity a
 
     ```go
     type slidingWindow struct {
-        buckets []int32
+        buckets []atomic.Int32
         size    int
         idx     int
         mu      sync.Mutex
@@ -91,7 +91,7 @@ There are many ways to implement a Circuit Breaker, each varying in complexity a
         w.mu.Lock()
         defer w.mu.Unlock()
         w.idx = (w.idx + 1) % w.size
-        atomic.StoreInt32(&w.buckets[w.idx], 0)
+        w.buckets[w.idx].Store(0)
     }
     ```
 
@@ -122,10 +122,10 @@ There are many ways to implement a Circuit Breaker, each varying in complexity a
         resetTimeout          time.Duration
         halfOpenMaxConcurrent int32
 
-        state          CircuitState
+        state          atomic.Int32
         lastOpen       time.Time
-        successes      int32
-        inFlightTrials int32
+        successes      atomic.Int32
+        inFlightTrials atomic.Int32
     }
     ```
 
@@ -155,22 +155,22 @@ There are many ways to implement a Circuit Breaker, each varying in complexity a
 
     ```go
     func (cb *CircuitBreaker) Allow() bool {
-        switch atomic.LoadInt32((*int32)(&cb.state)) {
+        switch cb.state.Load() {
         case int32(StateClosed):
             return true
         case int32(StateOpen):
             if time.Since(cb.lastOpen) >= cb.resetTimeout {
-                atomic.StoreInt32((*int32)(&cb.state), int32(StateHalfOpen))
-                atomic.StoreInt32(&cb.successes, 0)
-                atomic.StoreInt32(&cb.inFlightTrials, 0)
+                cb.state.Store(int32(StateHalfOpen))
+                cb.successes.Store(0)
+                cb.inFlightTrials.Store(0)
                 return true
             }
             return false
         case int32(StateHalfOpen):
-            if atomic.LoadInt32(&cb.inFlightTrials) >= cb.halfOpenMaxConcurrent {
+            if cb.inFlightTrials.Load() >= cb.halfOpenMaxConcurrent {
                 return false
             }
-            atomic.AddInt32(&cb.inFlightTrials, 1)
+            cb.inFlightTrials.Add(1)
             return true
         }
         return true
@@ -187,28 +187,28 @@ There are many ways to implement a Circuit Breaker, each varying in complexity a
             return
         }
         defer func() {
-            if atomic.LoadInt32((*int32)(&cb.state)) == int32(StateHalfOpen) {
-                atomic.AddInt32(&cb.inFlightTrials, -1)
+            if cb.state.Load() == int32(StateHalfOpen) {
+                cb.inFlightTrials.Add(-1)
             }
         }()
 
-        switch atomic.LoadInt32((*int32)(&cb.state)) {
+        switch cb.state.Load() {
         case int32(StateClosed):
             if !success {
                 cb.failures.Inc()
                 if int(cb.failures.Sum()) >= cb.errorThresh {
-                    atomic.StoreInt32((*int32)(&cb.state), int32(StateOpen))
+                    cb.state.Store(int32(StateOpen))
                     cb.lastOpen = time.Now()
                 }
             }
 
         case int32(StateHalfOpen):
             if success {
-                if atomic.AddInt32(&cb.successes, 1) >= cb.successThresh {
-                    atomic.StoreInt32((*int32)(&cb.state), int32(StateClosed))
+                if cb.successes.Add(1) >= cb.successThresh {
+                    cb.state.Store(int32(StateClosed))
                 }
             } else {
-                atomic.StoreInt32((*int32)(&cb.state), int32(StateOpen))
+                cb.state.Store(int32(StateOpen))
                 cb.lastOpen = time.Now()
             }
         }
@@ -304,6 +304,9 @@ flowchart TD
     It’s particularly effective for services where CPU saturation is a leading indicator of imminent degradation.
 
     ```go
+    // shedding is the global flag that request acceptance consults.
+    var shedding atomic.Bool
+
     // shedder monitors system CPU load and decides whether to shed incoming requests.
     type shedder struct {
         maxCPU    float64        // CPU usage threshold to start shedding
@@ -321,15 +324,15 @@ flowchart TD
         ticker := time.NewTicker(s.checkFreq)
         for range ticker.C {
             if s.ShouldShed() {
-                atomic.StoreInt32(&shedding, 1) // enter shedding mode
+                shedding.Store(true) // enter shedding mode
             } else {
-                atomic.StoreInt32(&shedding, 0) // exit shedding mode
+                shedding.Store(false) // exit shedding mode
             }
         }
     }
 
     // During request acceptance, the shedding flag is checked to actively reject overload.
-    if atomic.LoadInt32(&shedding) == 1 {
+    if shedding.Load() {
         conn.Close() // actively reject new connection
     } else {
         enqueue(conn) // accept and process normally

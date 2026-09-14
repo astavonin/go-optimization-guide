@@ -16,7 +16,7 @@ When you assign a value to an interface variable, Go creates this two-part struc
 Here’s a simple example:
 
 ```go
-var i interface{}
+var i any
 i = 42
 ```
 
@@ -139,7 +139,7 @@ func Process(s Storage) { /* ... */ }
 Boxing small values like `int`, `float64`, or small structs still causes heap allocations in modern Go (since Go 1.4), but the overhead is significantly lower than boxing large structs.
 
 ```go
-var i interface{}
+var i any
 i = 123 // allocates, but small overhead
 ```
 
@@ -175,5 +175,5 @@ Use boxing when it supports clarity, reusability, or design goals—and avoid it
     }
     ```
 - Avoid interfaces in hot paths. If the concrete type is known and stable, avoid interface indirection entirely—especially in compute-intensive or allocation-sensitive functions.
-- Use type-specific containers. Instead of `[]interface{}`, prefer generic slices or typed collections where feasible. This preserves static typing and reduces unnecessary allocations.
+- Use type-specific containers. Instead of `[]any`, prefer generic slices or typed collections where feasible. This preserves static typing and reduces unnecessary allocations.
 - Benchmark and inspect with pprof. Use `go test -bench` and `pprof` to observe where allocations occur. If the allocation site is in `runtime.convT2E` (convert T to interface), you're likely boxing.

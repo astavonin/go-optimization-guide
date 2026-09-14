@@ -26,7 +26,7 @@ func BenchmarkHTTPRequest(b *testing.B) {
 
 	b.Run("GET_Small", func(b *testing.B) {
 		// Warm-up requests to establish connection pool
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)
@@ -52,7 +52,7 @@ func BenchmarkHTTPRequest(b *testing.B) {
 	b.Run("POST_1KB", func(b *testing.B) {
 		data := bytes.NewReader(make([]byte, 1024))
 		// Warm-up requests to establish connection pool
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			_, err := data.Seek(0, io.SeekStart)
 			if err != nil {
 				b.Fatal(err)
@@ -112,7 +112,7 @@ func BenchmarkHTTP2(b *testing.B) {
 
 	b.Run("Sequential", func(b *testing.B) {
 		// Warm-up requests to establish HTTP/2 connection
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)
@@ -141,7 +141,7 @@ func BenchmarkHTTP2(b *testing.B) {
 
 	b.Run("Parallel_10", func(b *testing.B) {
 		// Warm-up requests to establish HTTP/2 connection
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)
@@ -172,7 +172,7 @@ func BenchmarkHTTP2(b *testing.B) {
 
 	b.Run("Parallel_30", func(b *testing.B) {
 		// Warm-up requests to establish HTTP/2 connection
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			resp, err := client.Get(server.URL)
 			if err != nil {
 				b.Fatal(err)
