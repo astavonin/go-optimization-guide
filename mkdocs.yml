@@ -49,6 +49,8 @@ extra:
       link: https://goperf.dev/feed_rss_created.xml
     - icon: fontawesome/brands/github
       link: https://github.com/astavonin/go-optimization-guide
+    - icon: fontawesome/brands/linkedin
+      link: https://www.linkedin.com/in/astavonin/
   analytics:
     provider: google
     property: G-9G75PKHPKN
@@ -100,6 +102,7 @@ nav:
       - Optimizing TLS for Speed: 02-networking/tls-for-speed.md
       - Connection Lifecycle Observability: 02-networking/connection_observability.md
   - Version Performance Tracking: 03-version-tracking/index.md
+  - About: about.md
 
 markdown_extensions:
   - toc:
