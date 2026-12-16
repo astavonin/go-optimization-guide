@@ -23,13 +23,11 @@ func doWork(n int) [32]byte {
 func BenchmarkUnboundedGoroutines(b *testing.B) {
 	for b.Loop() {
 		var wg sync.WaitGroup
-		wg.Add(numJobs)
 
-		for j := 0; j < numJobs; j++ {
-			go func(job int) {
-				_ = doWork(job)
-				wg.Done()
-			}(j)
+		for j := range numJobs {
+			wg.Go(func() {
+				_ = doWork(j)
+			})
 		}
 		wg.Wait()
 	}
@@ -48,11 +46,11 @@ func BenchmarkWorkerPool(b *testing.B) {
 		wg.Add(numJobs)
 
 		jobs := make(chan int, numJobs)
-		for w := 0; w < workerCount; w++ {
+		for range workerCount {
 			go worker(jobs, &wg)
 		}
 
-		for j := 0; j < numJobs; j++ {
+		for j := range numJobs {
 			jobs <- j
 		}
 

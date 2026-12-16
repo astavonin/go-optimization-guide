@@ -50,7 +50,7 @@ var longLivedData [][]byte
 func gcHeavyHandler(w http.ResponseWriter, r *http.Request) {
 	numAllocs := randRange(*gcMinAlloc, *gcMaxAlloc)
 	var data [][]byte
-	for i := 0; i < numAllocs; i++ {
+	for i := range numAllocs {
 		// Allocate 10KB slices. Occasionally retain a reference to simulate long-lived objects.
 		b := make([]byte, 1024*10)
 		data = append(data, b)

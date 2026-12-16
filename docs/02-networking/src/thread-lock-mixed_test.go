@@ -10,29 +10,27 @@ import (
 )
 
 func mixedLoop(b *testing.B, pinned bool, r io.Reader) {
-	var counter int64
+	var counter atomic.Int64
 	var wg sync.WaitGroup
 	// numCPU := runtime.GOMAXPROCS(0)
 
-	wg.Add(1)
-	go func() {
+	wg.Go(func() {
 		if pinned {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
 		}
-		defer wg.Done()
 
 		buf := make([]byte, 1024) // blocking read size
-		for atomic.LoadInt64(&counter) < int64(b.N) {
+		for counter.Load() < int64(b.N) {
 			// CPU‑bound segment
-			for i := 0; i < 1000; i++ {
+			for i := range 1000 {
 				_ = i * i
 			}
 			// Blocking I/O
 			r.Read(buf)
-			atomic.AddInt64(&counter, 1)
+			counter.Add(1)
 		}
-	}()
+	})
 	wg.Wait()
 }
 

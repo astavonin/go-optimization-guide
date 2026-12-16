@@ -22,7 +22,7 @@ var dataPool = sync.Pool{
 const N = 10000
 
 func writeNotBuffered(w io.Writer, count int) {
-	for i := 0; i < count; i++ {
+	for i := range count {
 		d := dataPool.Get().(*Data)
 		d.Value = strconv.AppendInt(d.Value[:0], int64(i), 10)
 		w.Write(d.Value)
@@ -33,7 +33,7 @@ func writeNotBuffered(w io.Writer, count int) {
 
 func writeBuffered(w io.Writer, count int) {
 	buf := bufio.NewWriterSize(w, 16*1024)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		d := dataPool.Get().(*Data)
 		d.Value = strconv.AppendInt(d.Value[:0], int64(i), 10)
 		buf.Write(d.Value)

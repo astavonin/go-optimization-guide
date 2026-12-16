@@ -205,7 +205,7 @@ func BenchmarkTLSResume(b *testing.B) {
 
 		// Establish multiple initial connections to populate cache
 		// TLS 1.3 sends session tickets after handshake
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			conn, err := tls.Dial("tcp", addr, clientConfig)
 			if err != nil {
 				b.Fatal(err)

@@ -97,7 +97,7 @@ func main() {
 		}
 
 		// Process each event.
-		for i := 0; i < n; i++ {
+		for i := range n {
 			fd := int(events[i].Fd)
 
 			// Retrieve the connection for this fd.

@@ -37,10 +37,10 @@ Low-level access to relaxed memory ordering in Go exists internally (e.g., in th
 
 ### Common Atomic Operations
 
-- `atomic.AddInt64`, `atomic.AddUint32`, etc.: Adds values atomically.
-- `atomic.LoadInt64`, `atomic.LoadPointer`: Reads values atomically.
-- `atomic.StoreInt64`, `atomic.StorePointer`: Writes values atomically.
-- `atomic.CompareAndSwapInt64`: Conditionally updates a value atomically.
+- `Add` on `atomic.Int64`, `atomic.Uint32`, etc.: Adds values atomically.
+- `Load` on `atomic.Int64`, `atomic.Pointer[T]`: Reads values atomically.
+- `Store` on `atomic.Int64`, `atomic.Pointer[T]`: Writes values atomically.
+- `CompareAndSwap`: Conditionally updates a value atomically.
 
 ### When to Use Atomic Operations in Real Life
 
@@ -56,7 +56,7 @@ func handleRequest() {
 }
 ```
 
-This code allows multiple goroutines to safely increment a shared counter without using locks. `atomic.AddInt64` ensures each addition is performed atomically, preventing race conditions and keeping performance high under heavy load.
+This code allows multiple goroutines to safely increment a shared counter without using locks. `Add` ensures each addition is performed atomically, preventing race conditions and keeping performance high under heavy load.
 
 #### Fast, Lock-Free Flags
 
@@ -79,7 +79,7 @@ func stop() {
 }
 ```
 
-This pattern allows one goroutine to signal another to stop. `atomic.LoadInt32` reads the flag with synchronization guarantees, and `atomic.StoreInt32` sets the flag in a way visible to all goroutines. It helps implement safe shutdown signals.
+This pattern allows one goroutine to signal another to stop. `Load` reads the flag with synchronization guarantees, and `Store` sets the flag in a way visible to all goroutines. It helps implement safe shutdown signals.
 
 #### Once-Only Initialization
 
@@ -89,28 +89,27 @@ For scenarios where `sync.Once` isn’t flexible enough—such as needing retrya
 import (
     "runtime"
     "sync/atomic"
-    "unsafe"
 )
 
-var resource unsafe.Pointer
-var initStatus int32 // 0: not started, 1: in progress, 2: completed
+var resource atomic.Pointer[MyResource]
+var initStatus atomic.Int32 // 0: not started, 1: in progress, 2: completed
 
 func getResource() *MyResource {
-    if atomic.LoadInt32(&initStatus) == 2 {
-        return (*MyResource)(atomic.LoadPointer(&resource))
+    if initStatus.Load() == 2 {
+        return resource.Load()
     }
 
-    if atomic.CompareAndSwapInt32(&initStatus, 0, 1) {
+    if initStatus.CompareAndSwap(0, 1) {
         newRes := expensiveInit() // initialization logic
-        atomic.StorePointer(&resource, unsafe.Pointer(newRes))
-        atomic.StoreInt32(&initStatus, 2)
+        resource.Store(newRes)
+        initStatus.Store(2)
         return newRes
     }
 
-    for atomic.LoadInt32(&initStatus) != 2 {
+    for initStatus.Load() != 2 {
         runtime.Gosched() // yield until the initializer finishes
     }
-    return (*MyResource)(atomic.LoadPointer(&resource))
+    return resource.Load()
 }
 ```
 
@@ -156,7 +155,7 @@ This approach is common in real-world systems to reduce unnecessary lock content
 Combining atomics with mutexes to gate expensive work:
 
 ```go
-if atomic.LoadInt32(&someFlag) == 0 {
+if someFlag.Load() == 0 {
 	return
 }
 mu.Lock()
@@ -171,7 +170,7 @@ However, if the same goroutine is also responsible forsetting the flag, a simple
 To make the operation safe and atomic, use `CompareAndSwap`:
 
 ```go
-if !atomic.CompareAndSwapInt32(&someFlag, 0, 1) {
+if !someFlag.CompareAndSwap(0, 1) {
 	return // work already in progress or completed
 }
 mu.Lock()

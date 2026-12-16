@@ -42,24 +42,22 @@ func runGoParallelBuffer(b *testing.B, size int) {
 func runPinnedBuffer(b *testing.B, size int) {
 	numCPU := runtime.GOMAXPROCS(0)
 	var wg sync.WaitGroup
-	var counter int64
+	var counter atomic.Int64
 
-	for i := 0; i < numCPU; i++ {
-		wg.Add(1)
-		go func() {
+	for range numCPU {
+		wg.Go(func() {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
-			defer wg.Done()
 
 			buf := make([]byte, size)
 
 			for {
-				if atomic.AddInt64(&counter, 1) > int64(b.N) {
+				if counter.Add(1) > int64(b.N) {
 					break
 				}
 				touchBuffer(buf)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -68,28 +66,26 @@ func runPinnedBuffer(b *testing.B, size int) {
 func runPinnedAffinityBuffer(b *testing.B, size int) {
 	numCPU := runtime.GOMAXPROCS(0)
 	var wg sync.WaitGroup
-	var counter int64
+	var counter atomic.Int64
 
-	for i := 0; i < numCPU; i++ {
-		wg.Add(1)
-		go func(cpu int) {
+	for i := range numCPU {
+		wg.Go(func() {
 			runtime.LockOSThread()
 			defer runtime.UnlockOSThread()
-			defer wg.Done()
 
-			if err := setAffinity(cpu); err != nil {
+			if err := setAffinity(i); err != nil {
 				panic(err)
 			}
 
 			buf := make([]byte, size)
 
 			for {
-				if atomic.AddInt64(&counter, 1) > int64(b.N) {
+				if counter.Add(1) > int64(b.N) {
 					break
 				}
 				touchBuffer(buf)
 			}
-		}(i)
+		})
 	}
 	wg.Wait()
 }

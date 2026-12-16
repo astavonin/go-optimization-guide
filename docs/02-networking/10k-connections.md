@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-var activeConnections uint64
+var activeConnections atomic.Int64
 
 func main() {
 	listener, err := net.Listen("tcp", ":8080")
@@ -43,7 +43,7 @@ func main() {
 			continue
 		}
 
-		atomic.AddUint64(&activeConnections, 1)
+		activeConnections.Add(1)
 		go handleConnection(conn)
 	}
 }
@@ -51,7 +51,7 @@ func main() {
 func handleConnection(conn net.Conn) {
 	defer func() {
 		conn.Close()
-		atomic.AddUint64(&activeConnections, ^uint64(0)) // effectively decrements the counter
+		activeConnections.Add(-1)
 	}()
 
 	// Imagine complex processing here—an echo server example:

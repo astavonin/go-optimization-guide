@@ -22,7 +22,7 @@ func BenchmarkBoxedLargeSlice(b *testing.B) {
     jobs := make([]Worker, 0, 1000)
     for b.Loop() {
         jobs = jobs[:0]
-        for j := 0; j < 1000; j++ {
+        for range 1000 {
             var job LargeJob
             jobs = append(jobs, job)
         }
@@ -33,7 +33,7 @@ func BenchmarkPointerLargeSlice(b *testing.B) {
     jobs := make([]Worker, 0, 1000)
     for b.Loop() {
         jobs := jobs[:0]
-        for j := 0; j < 1000; j++ {
+        for range 1000 {
             job := &LargeJob{}
             jobs = append(jobs, job)
         }

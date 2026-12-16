@@ -2,12 +2,13 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -180,28 +181,32 @@ func parseBenchmarkFile(filename, version string) (*VersionData, error) {
 }
 
 // getBenchmarkDescription returns a human-readable description
+// baseBenchmarkName removes the sub-benchmark path and the CPU count suffix from a benchmark name.
+func baseBenchmarkName(name string) string {
+	baseName, _, _ := strings.Cut(name, "/")
+	if before, after, found := strings.CutLast(baseName, "-"); found && isCPUCount(after) {
+		baseName = before
+	}
+	return baseName
+}
+
+// isCPUCount reports whether s is a non-empty sequence of decimal digits.
+func isCPUCount(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func getBenchmarkDescription(name string) string {
 	// Extract base benchmark name (remove sub-benchmark path and CPU suffix)
 	// e.g., "BenchmarkAESCTR/Size1KB-16" -> "BenchmarkAESCTR"
-	baseName := name
-	if idx := strings.Index(name, "/"); idx != -1 {
-		baseName = name[:idx]
-	}
-	if idx := strings.LastIndex(baseName, "-"); idx != -1 {
-		// Check if the suffix after '-' is a number (CPU count)
-		if idx+1 < len(baseName) {
-			isNumeric := true
-			for i := idx + 1; i < len(baseName); i++ {
-				if baseName[i] < '0' || baseName[i] > '9' {
-					isNumeric = false
-					break
-				}
-			}
-			if isNumeric {
-				baseName = baseName[:idx]
-			}
-		}
-	}
+	baseName := baseBenchmarkName(name)
 
 	descriptions := map[string]string{
 		// Runtime/GC benchmarks
@@ -282,25 +287,7 @@ func getBenchmarkDescription(name string) string {
 func getBenchmarkCategory(name string) string {
 	// Extract base benchmark name (remove sub-benchmark path and CPU suffix)
 	// e.g., "BenchmarkAESCTR/Size1KB-16" -> "BenchmarkAESCTR"
-	baseName := name
-	if idx := strings.Index(name, "/"); idx != -1 {
-		baseName = name[:idx]
-	}
-	if idx := strings.LastIndex(baseName, "-"); idx != -1 {
-		// Check if the suffix after '-' is a number (CPU count)
-		if idx+1 < len(baseName) {
-			isNumeric := true
-			for i := idx + 1; i < len(baseName); i++ {
-				if baseName[i] < '0' || baseName[i] > '9' {
-					isNumeric = false
-					break
-				}
-			}
-			if isNumeric {
-				baseName = baseName[:idx]
-			}
-		}
-	}
+	baseName := baseBenchmarkName(name)
 
 	// Runtime/GC benchmarks
 	runtimeBenchmarks := map[string]bool{
@@ -401,24 +388,7 @@ func getBenchmarkCategory(name string) string {
 // getBenchmarkSourceFile maps benchmark names to their source file paths
 func getBenchmarkSourceFile(name string) string {
 	// Extract base benchmark name (remove sub-benchmark path and CPU suffix)
-	baseName := name
-	if idx := strings.Index(name, "/"); idx != -1 {
-		baseName = name[:idx]
-	}
-	if idx := strings.LastIndex(baseName, "-"); idx != -1 {
-		if idx+1 < len(baseName) {
-			isNumeric := true
-			for i := idx + 1; i < len(baseName); i++ {
-				if baseName[i] < '0' || baseName[i] > '9' {
-					isNumeric = false
-					break
-				}
-			}
-			if isNumeric {
-				baseName = baseName[:idx]
-			}
-		}
-	}
+	baseName := baseBenchmarkName(name)
 
 	// Runtime/GC benchmarks
 	if strings.HasPrefix(baseName, "BenchmarkGC") ||
@@ -659,8 +629,8 @@ func exportAll(resultsDir, outputDir, defaultPlatform, cpuOverride string) error
 			}
 			// Zero time is a safe fallback; missing files sort last.
 		}
-		sort.Slice(mainFiles, func(i, j int) bool {
-			return mainMtimes[mainFiles[i]].After(mainMtimes[mainFiles[j]])
+		slices.SortFunc(mainFiles, func(a, b string) int {
+			return mainMtimes[b].Compare(mainMtimes[a])
 		})
 
 		latestFile := mainFiles[0]
@@ -830,15 +800,14 @@ func rebuildIndex(platformDir, outputDir, platform string) error {
 	// This ensures that when two files share the same JSON version string (e.g.
 	// go1.26.json and go1.26.0.json both contain "version":"1.26"), we process
 	// the most recently written file first and skip the stale duplicate.
-	sort.Slice(validFiles, func(i, j int) bool {
-		vi := versionFromJSONFilename(filepath.Base(validFiles[i]))
-		vj := versionFromJSONFilename(filepath.Base(validFiles[j]))
-		cmp := compareVersionStrings(vi, vj)
-		if cmp != 0 {
-			return cmp < 0
+	slices.SortFunc(validFiles, func(a, b string) int {
+		va := versionFromJSONFilename(filepath.Base(a))
+		vb := versionFromJSONFilename(filepath.Base(b))
+		if c := compareVersionStrings(va, vb); c != 0 {
+			return c
 		}
 		// Tie-break: prefer most recently modified file.
-		return fileMtimes[validFiles[i]].After(fileMtimes[validFiles[j]])
+		return fileMtimes[b].Compare(fileMtimes[a])
 	})
 
 	var versions []VersionInfo
@@ -889,8 +858,8 @@ func rebuildIndex(platformDir, outputDir, platform string) error {
 			MaxCV:       benchmarkMaxCV[name],
 		})
 	}
-	sort.Slice(benchmarks, func(i, j int) bool {
-		return benchmarks[i].Name < benchmarks[j].Name
+	slices.SortFunc(benchmarks, func(a, b BenchmarkInfo) int {
+		return cmp.Compare(a.Name, b.Name)
 	})
 
 	indexData := IndexData{
@@ -929,11 +898,8 @@ func versionFromJSONFilename(filename string) string {
 func compareVersionStrings(a, b string) int {
 	partsA := strings.Split(a, ".")
 	partsB := strings.Split(b, ".")
-	maxLen := len(partsA)
-	if len(partsB) > maxLen {
-		maxLen = len(partsB)
-	}
-	for i := 0; i < maxLen; i++ {
+	maxLen := max(len(partsA), len(partsB))
+	for i := range maxLen {
 		var va, vb int
 		if i < len(partsA) {
 			va, _ = strconv.Atoi(partsA[i])
@@ -983,8 +949,8 @@ func updatePlatformsJSON(outputDir, platform string) error {
 	}
 
 	// Sort platforms by name for stable output
-	sort.Slice(platformsData.Platforms, func(i, j int) bool {
-		return platformsData.Platforms[i].Name < platformsData.Platforms[j].Name
+	slices.SortFunc(platformsData.Platforms, func(a, b PlatformInfo) int {
+		return cmp.Compare(a.Name, b.Name)
 	})
 
 	platformsData.LastUpdated = time.Now().Format(time.RFC3339)

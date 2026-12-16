@@ -81,7 +81,7 @@ func closureEscape() func() int {
 When a value is stored in an interface, it may escape:
 
 ```go
-func toInterface(i int) interface{} {
+func toInterface(i int) any {
     return i // escapes if type info needed at runtime
 }
 ```

@@ -28,7 +28,7 @@ import "C"
 
 import (
 	"runtime"
-	"sort"
+	"slices"
 	"testing"
 )
 
@@ -43,10 +43,10 @@ func BenchmarkTimerJitter_CgoPinned(b *testing.B) {
 
 	jitters := make([]int64, sampleCount)
 
-	for n := 0; n < b.N; n++ {
+	for b.Loop() {
 		start := int64(C.monotonic_ns())
 
-		for i := 0; i < sampleCount; i++ {
+		for i := range sampleCount {
 			target := start + int64((i+1)*interval)
 			if rc := C.sleep_until_ns(C.longlong(target)); rc != 0 {
 				b.Fatalf("clock_nanosleep failed: %d", int(rc))
@@ -60,8 +60,8 @@ func BenchmarkTimerJitter_CgoPinned(b *testing.B) {
 }
 
 func reportJitterStats(b *testing.B, samples []int64) {
-	cp := append([]int64(nil), samples...)
-	sort.Slice(cp, func(i, j int) bool { return cp[i] < cp[j] })
+	cp := slices.Clone(samples)
+	slices.Sort(cp)
 
 	p50 := cp[len(cp)/2]
 	p99 := cp[len(cp)*99/100]
